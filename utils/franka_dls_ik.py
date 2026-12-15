@@ -9,22 +9,8 @@ franka_dls_ik.py - move the Franka FR3 to a target pose with utils/dls_velocity_
 Target = pose of TIP_LINK in BASE_LINK (metres, quaternion x y z w).
 The commander runs in its classic mode (DLS IK toward the target, velocity-clipped).
 The script exits when the commander reports goal_reached(), or after MAX_RUNTIME_S (default 30 s).
-
-Run 
-/bin/python utils/franka_dls_ik.py  0.3834 0.3834 0.6379 0.6564 0.2982 -0.2299 0.6536
 """
 from __future__ import annotations
-#   position:
-#     x: 0.38345230928648716
-#     y: -0.13342495360133194
-#     z: 0.6379487483956724
-#   orientation:
-#     x: 0.6564168999216115
-#     y: 0.29824928840427073
-#     z: -0.22998721589233553
-#     w: 0.6536590058966061
-
-
 
 import os
 import sys
@@ -36,7 +22,7 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from utils.dls_velocity_commander import DLSVelocityCommander  # noqa: E402
+from dls_velocity_commander import DLSVelocityCommander  # noqa: E402
 
 # Franka config (same topics as franka_refill.py)
 ROBOT_NS = "/NS_1"
@@ -48,7 +34,30 @@ MAX_CARTESIAN_VEL = 0.03   # m/s
 MAX_ANGULAR_VEL = 0.10     # rad/s
 DLS_DAMPING = 0.05
 
+# /bin/python utils/franka_dls_ik.py 0.3075333646397907 0.000517652333133968 0.4864385083215182 0.9999766711987857 -0.005849213673706785 -0.0031938637432072908 -0.0014976621731076026
 
+#for home position
+#   position:
+#     x: 0.3075333646397907
+#     y: 0.000517652333133968
+#     z: 0.4864385083215182
+#   orientation:
+#     x: 0.9999766711987857
+#     y: -0.005849213673706785
+#     z: -0.0031938637432072908
+#     w: -0.0014976621731076026
+
+#for tearing position
+#   position:
+#     x: 0.4022321560564896
+#     y: -0.24359735621940376
+#     z: 0.6163552049613175
+#   orientation:
+#     x: 0.500499489020399
+#     y: 0.517798338332828
+#     z: -0.5157013437695306
+#     w: 0.46415220170153476
+# /bin/python utils/franka_dls_ik.py 0.4022321560564896 -0.24359735621940376 0.6163552049613175 0.500499489020399 0.517798338332828 -0.5157013437695306 0.46415220170153476
 def main():
     if len(sys.argv) < 8:
         sys.exit(__doc__)
