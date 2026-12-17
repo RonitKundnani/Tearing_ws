@@ -296,16 +296,15 @@ if __name__ == "__main__":
     # --- TEST SEQUENCE ---
     
     #1. Homing (Good practice to do once at start)
-    # franka.homing_gripper()
-    #time.sleep(2) # Homing takes time
+    franka.homing_gripper()
+    # time.sleep(2) # Homing takes time
     
-    # franka.close_gripper(width=0.04, force=40.0)
-    # time.sleep(2)
     
     # 2. Open Gripper
-    franka.open_gripper(width=0.08)
-    time.sleep(2)
+    # franka.open_gripper(width=0.08)
+    # time.sleep(2)
     
     # 3. Close Gripper (Grasp)
-    # Trying to grasp something at 4cm width
+    franka.close_gripper(width=0.04, force=40.0)
+    time.sleep(2)
     
