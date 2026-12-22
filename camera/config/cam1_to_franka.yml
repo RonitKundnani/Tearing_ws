@@ -1,0 +1,26 @@
+T_robot_to_cam:
+  position:
+  - -0.42694294452667236
+  - 0.23324128985404968
+  - 1.2867604494094849
+  quaternion:
+  - 0.066278837621212
+  - -0.6971497535705566
+  - 0.7116786241531372
+  - 0.05570485442876816
+  note: Apply to a point in the ROBOT BASE frame to get it in the CAMERA frame. This
+    is the raw output of the pose detector.
+# (w,x,y,z)
+T_cam_to_robot:
+  position:
+  - 0.4428658472613537
+  - -0.4149918354575723
+  - 1.2345391283751554
+  quaternion:
+  - 0.066278837621212
+  - 0.6971497535705566
+  - -0.7116786241531372
+  - -0.05570485442876816
+  note: Apply to a point in the CAMERA frame to get it in the ROBOT BASE frame. This
+    is what you typically want for transforming camera observations (e.g. a live point
+    cloud) into the robot's planning frame, or for a static cam->robot_base TF.

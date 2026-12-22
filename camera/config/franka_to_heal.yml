@@ -1,0 +1,10 @@
+# COMPUTED by scripts/cameras/update_transforms.py from cam1_to_franka.yml and cam1_to_heal.yml: do not edit. quaternion is (w, x, y, z).
+T_heal_to_franka:
+  position: [-0.011106221326374788, -0.8196104020139805, -0.0010644570406679321]
+  quaternion: [0.6786731292091627, 0.0010858634965188127, -0.011349253843019427, -0.7343519585506101]
+T_franka_to_heal:
+  position: [-0.817843671771193, -0.053289336803363625, 0.01332919492434154]
+  quaternion: [0.6786731292091627, -0.0010858634965188138, 0.011349253843019432, 0.7343519585506102]
+parent_frame: base
+child_frame: base_link
+quaternion_order: wxyz
