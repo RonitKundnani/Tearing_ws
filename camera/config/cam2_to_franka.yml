@@ -1,0 +1,33 @@
+T_robot_to_cam:
+  position:
+  - 0.06185919187589718
+  - 0.16044244395607532
+  - 2.00925510764571
+  quaternion:
+  - 0.6141044461386994
+  - 0.7579623415425961
+  - 0.1763037611010931
+  - -0.13147548006208165
+  note: Apply to a point in the ROBOT BASE frame to get it in the CAMERA frame (camera
+    = cam2 color optical frame; depth aligned to color).
+T_cam_to_robot:
+  position:
+  - 0.762690930850437
+  - -1.7744073180864057
+  - 0.5800479622948551
+  quaternion:
+  - 0.6141044461386994
+  - -0.7579623415425961
+  - -0.1763037611010931
+  - 0.13147548006208165
+  note: Apply to a point in the CAMERA frame to get it in the ROBOT BASE frame. Use
+    this for a static base -> camera optical frame TF.
+method: 'Manual fit (not robot_pose_calibration_robust.py): RANSAC table plane ->
+  base z-axis = table normal; exhaustive yaw/x/y search on a mesh distance field;
+  4-DOF (yaw,x,y,height) point-to-plane ICP with Huber weights on 18141 interior (3px-eroded)
+  robot pixels. Yaw 334.608 deg, base 5.4 mm above fitted table plane. Residual median
+  5.3 mm, 74.8% < 1 cm, 95.1% < 2 cm. Split-half / perturbed restarts agree within
+  0.05 deg, 0.5 mm.'
+capture_dir: calib_capture_cam2_franka
+robot_yaml: /home/iitgn/fr3/fr3_curobo.yml
+quaternion_order: wxyz
