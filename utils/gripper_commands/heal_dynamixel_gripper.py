@@ -1,13 +1,20 @@
 import os
 import subprocess
+import sys
 from dataclasses import dataclass
 from typing import Optional
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # tearing_ws/
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from utils.paths import ADDVERB_ROS_WS  # noqa: E402
 
 
 @dataclass(frozen=True)
 class GripperDefaults:
     # Workspace + ROS2 service defaults
-    workspace_path: str = "/home/iitgn-robotics/Debojit_WS/addverb_ws"
+    workspace_path: str = ADDVERB_ROS_WS
     service_name: str = "/gripper_controller/command"
     service_type: str = "addverb_cobot_msgs/srv/Gripper"
     setup_relpath: str = "install/setup.bash"

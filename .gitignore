@@ -16,5 +16,6 @@ venv/
 .env
 .env.*
 
-logs/
+logs/*
+!logs/.gitkeep
 

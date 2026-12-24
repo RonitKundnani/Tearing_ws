@@ -1,0 +1,34 @@
+# Settings of tasks/tearing_task.py. Values marked TUNE are first guesses: confirm them on the real setup.
+# Distances in metres. Try a value for one run without editing:  --set franka.up=0.13
+marker:
+  plane: vertical        # the marker stands up on the paper stand
+  frames: 60             # camera frames used for one detection
+
+# Grasp point = marker centre + offset_x along the marker's X (red arrow) + up along its Y (green arrow).
+# Seen by cam2, Franka stands on the right (+X) and HEAL on the left (-X).
+franka:
+  id: 10                 # confirmed: both arms use marker 10
+  offset_x: 0.08         # TUNE
+  up: 0.125              # TUNE
+heal:
+  id: 10                 # confirmed: both arms use marker 10
+  offset_x: -0.08        # TUNE
+  up: 0.1              # TUNE
+
+approach:
+  clearance: 0.08        # TUNE  stop this far above the grasp point first, then go straight down
+  speed: 0.03            # peak m/s to the point above the page
+  ang_speed: 0.15        # peak rad/s
+  descend_speed: 0.015   # peak m/s down to the page
+
+grip:
+  franka_force: 40.0     # N
+  heal_force: 100.0      # driver units (gripper default)
+
+lift:
+  distance: 0.10         # TUNE
+  speed: 0.01            # peak m/s, both arms
+  max_mismatch: 0.015    # stop both arms if they drift apart / together by more than this
+
+safety:
+  min_tip_distance: 0.10 # refuse if the two gripper tips would come closer than this

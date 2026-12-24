@@ -19,13 +19,14 @@ Calibrations (camera = cam2 colour optical frame, quaternion w x y z):
   HEAL   : config/cam2_to_heal.yml   (= franka_to_heal.yml x cam2_to_franka.yml)
 
 Examples
-  python3 aruco_to_robot.py --ids 10 11                 # both robots
-  python3 aruco_to_robot.py --ids 10 --robot heal --hover 0.05
-  python3 aruco_to_robot.py --ids 10 --robot none       # camera frame only
+  python3 camera/aruco_to_robot.py --ids 10 11                 # both robots
+  python3 camera/aruco_to_robot.py --ids 10 --robot heal --hover 0.05
+  python3 camera/aruco_to_robot.py --ids 10 --robot none       # camera frame only
 """
 
 import argparse
 import os
+import sys
 
 import cv2
 import numpy as np
@@ -36,17 +37,18 @@ from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import CameraInfo, Image
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-RCDS = os.path.dirname(HERE)
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # tearing_ws/
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from utils.paths import CAM2_TO_FRANKA, CAM2_TO_HEAL  # noqa: E402
 
 IK_COMMAND = {
-    'franka': 'python3 ' + os.path.join(RCDS, 'franka_dls_ik.py'),
-    'heal': 'python3 ' + os.path.join(
-        os.path.expanduser('~'), 'Debojit_WS/addverb_ws/src/iitgn_robotics_lab_wd/heal_dls_ik.py'),
+    'franka': 'python3 ' + os.path.join(ROOT, 'franka', 'franka_dls_ik.py'),
+    'heal': 'python3 ' + os.path.join(ROOT, 'heal', 'heal_dls_ik.py'),
 }
 TOOL_FRAME = {'franka': 'fr3_hand_tcp', 'heal': 'rq_tool_tip'}
-CALIB = {'franka': os.path.join(RCDS, 'config', 'cam2_to_franka.yml'),
-         'heal': os.path.join(RCDS, 'config', 'cam2_to_heal.yml')}
+CALIB = {'franka': CAM2_TO_FRANKA, 'heal': CAM2_TO_HEAL}
 
 
 # ---------------------------------------------------------------- maths
@@ -226,8 +228,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--ids', type=int, nargs='*', help='marker IDs to use (default: all)')
-    ap.add_argument('--size', type=float, default=0.040,
-                    help='black square side in metres (default 0.040)')
+    ap.add_argument('--size', type=float, default=0.060,
+                    help='black square side in metres (default 0.060)')
     ap.add_argument('--dict', default='DICT_4X4_50')
     ap.add_argument('--robot', choices=['both', 'franka', 'heal', 'none'], default='both')
     ap.add_argument('--calib-franka', default=CALIB['franka'],

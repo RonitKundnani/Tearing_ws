@@ -1,12 +1,20 @@
 import os
 import subprocess
+import sys
 import time
 from typing import Optional, Sequence
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # tearing_ws/
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from utils.paths import FRANKA_ROS_WS  # noqa: E402
+
 
 class FrankaGripperController:
     def __init__(
         self,
-        workspace_path="/home/iitgn-robotics/Debojit_WS/franka_ros2_ws",
+        workspace_path=FRANKA_ROS_WS,
         namespace="/NS_1",
         default_load_mass: Optional[float] = 0.2,
         default_load_center_of_mass: Optional[Sequence[float]] = None,
@@ -288,7 +296,7 @@ class FrankaGripperController:
 # --- Usage Example ---
 if __name__ == "__main__":
     # 1. Point to your Franka Workspace
-    WS_PATH = "/home/iitgn-robotics/Debojit_WS/franka_ros2_ws"
+    WS_PATH = FRANKA_ROS_WS
     
     # 2. Initialize (Make sure namespace matches your 'ros2 action list' output)
     franka = FrankaGripperController(workspace_path=WS_PATH, namespace="/NS_1")

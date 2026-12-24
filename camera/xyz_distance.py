@@ -22,7 +22,7 @@ LEFT_ID = 10
 RIGHT_ID = 11
 MARKER_NAMES = {LEFT_ID: 'Left', RIGHT_ID: 'Right'}
 
-MARKER_SIZE = 0.020     # black square side in metres: measure your print!
+MARKER_SIZE = 0.060     # black square side in metres: measure your print!
 REPORT_FRAMES = 30      # print one result per this many frames
 
 # Marker corners in the marker's own frame, in the order OpenCV returns them:
