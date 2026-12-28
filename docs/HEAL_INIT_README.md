@@ -1,6 +1,6 @@
 # heal/heal_init.py
 
-Brings HEAL to its home joint angles, moving all joints together.
+Brings HEAL to a saved start pose, moving all joints together. This is not the all-zero home used by `tasks/reset_arms.py`.
 
 ## Before you run
 - The HEAL launch (`/joint_states`, `/robot_description` and `/velocity_controller/commands`).
@@ -28,7 +28,7 @@ Change them in `INIT_JOINTS` at the top of the script.
 - The fastest joint moves at 0.25 rad/s (`MAX_JOINT_VEL`).
 - The tool does **not** move in a straight line, and the path is not checked for collisions. Make sure the way is free.
 - Stops if `/joint_states` goes silent or the move takes too long.
-- `utils/heal_approach.py` uses the mover in this file.
+- `utils/heal_approach.py` and `utils/joint_motion.py` use the mover in this file.
 - **Ctrl+C** stops the arm: the script then sends zero velocity. Do not close the terminal or kill the script while the arm moves, because then the zero is never sent. Keep the e-stop in reach.
 
 ---

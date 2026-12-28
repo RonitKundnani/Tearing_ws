@@ -33,6 +33,15 @@ HEAL's joint limits, speeds, damping and singularity limits, with the helper fun
 
 Always call `Arm.close()` in a `finally` block, and start ROS with `SignalHandlerOptions.NO`. Otherwise Ctrl+C can leave the arm moving.
 
+## marker_rotate.py
+`run` finds an axis of the marker with cam2 and rotates one arm about it. Used by both `*_rotate_marker.py` scripts; the rotation itself comes from `franka_rotate.py` and `heal_rotate.py`, so a change there also changes these.
+
+## joint_motion.py
+| Name | Use |
+|---|---|
+| `move_joints` | moves all joints of either arm together, with the mover of `heal/heal_init.py`; stops if the arm is blocked |
+| `body_points`, `arm_gaps` | centre line of an arm, and its distance to the other arm during a joint move |
+
 ## heal_approach.py
 | Name | Use |
 |---|---|

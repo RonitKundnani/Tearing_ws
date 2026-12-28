@@ -71,7 +71,7 @@ def ask(text):
 
 
 # ------------------------------------------------------------------ 1 check
-def stage_check(grippers):
+def stage_check(grippers, camera=True):
     node = rclpy.create_node("tearing_check")
     try:
         end = time.monotonic() + 3.0
@@ -87,7 +87,7 @@ def stage_check(grippers):
             others = sorted({p.node_name for p in node.get_publishers_info_by_topic(R["cmd"])})
             if others:
                 bad.append(f"{R['name']}: {others} already send(s) velocities - close it first")
-        cam = [t for t in (IMAGE_TOPIC, INFO_TOPIC, DEPTH_TOPIC) if not node.count_publishers(t)]
+        cam = [t for t in (IMAGE_TOPIC, INFO_TOPIC, DEPTH_TOPIC) if camera and not node.count_publishers(t)]
         if cam:
             bad.append(f"camera: nothing publishes {', '.join(cam)}. Start it with:\n      {CAMERA_LAUNCH}")
         if grippers:
@@ -97,7 +97,7 @@ def stage_check(grippers):
         node.destroy_node()
     if bad:
         raise Stop("not ready:\n    - " + "\n    - ".join(bad))
-    print("  arms, camera" + (" and grippers" if grippers else "") + ": ready")
+    print("  " + ", ".join(["arms"] + ["camera"] * camera + ["grippers"] * bool(grippers)) + ": ready")
 
 
 # ------------------------------------------------------------------ 2 detect
@@ -123,7 +123,8 @@ def stage_detect(cfg, show):
 
 # ------------------------------------------------------------------ 3 plan
 def grasp_pose(arm_cfg, found, calib, finger_turn, q_now):
-    """Grasp point and top-down gripper orientation in this arm's base frame. The fingers close through the page."""
+    """Grasp point and gripper orientation in this arm's base frame: pointing down, then turned by `turn` degrees
+    about the marker's Z. The fingers close through the page."""
     T = load_cam_to_robot(calib)
     p_cam, Rs = found[int(arm_cfg["id"])]
     axes = {}
@@ -136,7 +137,9 @@ def grasp_pose(arm_cfg, found, calib, finger_turn, q_now):
     if np.linalg.norm(x) < 0.3:
         raise Stop("marker X is almost vertical - is the marker turned sideways?")
     x /= np.linalg.norm(x)
-    R = np.column_stack([x, np.cross(-UP, x), -UP]) @ rot_z(finger_turn)
+    t = math.radians(arm_cfg.get("turn", 0.0))      # about the marker's Z, which is the gripper's Y here
+    turn = np.array([[math.cos(t), 0.0, math.sin(t)], [0.0, 1.0, 0.0], [-math.sin(t), 0.0, math.cos(t)]])
+    R = np.column_stack([x, np.cross(-UP, x), -UP]) @ turn @ rot_z(finger_turn)
     return p, closer_variant(R, q_now)[0]
 
 

@@ -35,6 +35,13 @@ python3 tasks/tearing_task.py                                  # full run
 | 9 hold | hold the page; `r` releases it | nothing |
 | 10 tear | **not written yet** | |
 
+**3. Afterwards, put everything back:** both grippers open, then Franka goes home, then HEAL. Close the task first.
+```bash
+python3 tasks/reset_arms.py --dry-run     # nothing moves
+python3 tasks/reset_arms.py               # Enter before every step
+python3 tasks/reset_arms.py --auto        # one Enter for everything
+```
+
 ### Settings: `config/tearing.yml`
 
 | Setting | Now | Confirmed on the robots? |
@@ -42,6 +49,7 @@ python3 tasks/tearing_task.py                                  # full run
 | `franka.id`, `heal.id` | 10, 10 | **yes**, both arms use marker 10 |
 | `franka.offset_x`, `franka.up` | 0.06, 0.125 | no |
 | `heal.offset_x`, `heal.up` | -0.06, 0.125 | no |
+| `franka.turn`, `heal.turn` | -90, 90 | chosen; not run on the robots yet |
 | `approach.clearance` | 0.08 | no |
 | `lift.distance` | 0.10 | no |
 
@@ -58,6 +66,7 @@ Each script has a guide with its options, limits and safety notes.
 | File | Guide | What it does | Run | Status |
 |---|---|---|---|---|
 | `tasks/tearing_task.py` | [guide](docs/TEARING_TASK_README.md) | the whole sequence above | `python3 tasks/tearing_task.py --dry-run` | simulated |
+| `tasks/reset_arms.py` | [guide](docs/RESET_ARMS_README.md) | opens both grippers, then Franka home, then HEAL home | `python3 tasks/reset_arms.py` | simulated; `--dry-run` on the real arms |
 | `grasp/franka_aruco_grasp.py` | [guide](docs/ARUCO_GRASP_README.md) | Franka alone to a marker | `python3 grasp/franka_aruco_grasp.py --id 10 --marker-plane vertical --hover-axis y --hover 0.125 --offset-x 0.06` | simulated |
 | `grasp/heal_aruco_grasp.py` | [guide](docs/ARUCO_GRASP_README.md) | HEAL alone to a marker | `python3 grasp/heal_aruco_grasp.py --id 10 --marker-plane vertical --hover-axis y --hover 0.125 --offset-x -0.06` | simulated |
 
@@ -94,16 +103,18 @@ its forces are `grip.franka_force` and `grip.heal_force` in `config/tearing.yml`
 |---|---|---|---|---|
 | `franka/axis_move.py` | [guide](docs/AXIS_MOVE_README.md) | straight move along one axis | `python3 franka/axis_move.py +z 0.05` | simulated |
 | `franka/franka_rotate.py` | [guide](docs/FRANKA_ROTATE_README.md) | rotate the tool in place | `python3 franka/franka_rotate.py +z 20` | simulated |
+| `franka/franka_rotate_marker.py` | [guide](docs/FRANKA_ROTATE_MARKER_README.md) | rotate the tool in place about an axis of the ArUco marker | `python3 franka/franka_rotate_marker.py -z 20` | simulated; `--check-only` on the real arm |
 | `franka/franka_dls_ik.py` | [guide](docs/FRANKA_DLS_IK_README.md) | go to a pose of `fr3_hand_tcp`. **Moves at once, no Enter prompt** | `python3 franka/franka_dls_ik.py X Y Z QX QY QZ QW` | simulated |
 
 ### HEAL
 | File | Guide | What it does | Run | Status |
 |---|---|---|---|---|
-| `heal/heal_init.py` | [guide](docs/HEAL_INIT_README.md) | home joint angles | `python3 heal/heal_init.py` | simulated |
+| `heal/heal_init.py` | [guide](docs/HEAL_INIT_README.md) | saved start pose; not the all-zero home of `reset_arms.py` | `python3 heal/heal_init.py` | simulated |
 | `heal/heal_ik.py` | [guide](docs/HEAL_IK_README.md) | go to a pose of `end-effector`; no arguments = saved vertical pose | `python3 heal/heal_ik.py X Y Z QX QY QZ QW` | simulated |
 | `heal/heal_dls_ik.py` | [guide](docs/HEAL_DLS_IK_README.md) | go to a pose of `rq_tool_tip`. **Moves at once, no Enter prompt** | `python3 heal/heal_dls_ik.py X Y Z QX QY QZ QW` | simulated |
 | `heal/heal_axis_move.py` | [guide](docs/HEAL_AXIS_MOVE_README.md) | straight move along one axis | `python3 heal/heal_axis_move.py +z 0.05` | simulated |
 | `heal/heal_rotate.py` | [guide](docs/HEAL_ROTATE_README.md) | rotate the tool in place | `python3 heal/heal_rotate.py +z 20` | simulated |
+| `heal/heal_rotate_marker.py` | [guide](docs/HEAL_ROTATE_MARKER_README.md) | rotate the tool in place about an axis of the ArUco marker | `python3 heal/heal_rotate_marker.py +z 20` | simulated; `--check-only` on the real arm |
 | `heal/heal_axis_moveorientation.py` | [guide](docs/HEAL_AXIS_MOVEORIENTATION_README.md) | same as `heal_axis_move.py`; `--roll/--pitch/--yaw` do nothing yet | `python3 heal/heal_axis_moveorientation.py +z 0.05` | simulated |
 
 `end-effector` and `rq_tool_tip` are different frames: do not swap poses between those scripts.
@@ -115,6 +126,11 @@ its forces are `grip.franka_force` and `grip.heal_force` in `config/tearing.yml`
 | `camera/pose_calculation.py` | [guide](docs/POSE_CALCULATION_README.md) | marker positions | `python3 camera/pose_calculation.py` | simulated |
 | `camera/xyz_distance.py` | [guide](docs/XYZ_DISTANCE_README.md) | the same, plus X/Y/Z distance between the two | `python3 camera/xyz_distance.py` | simulated |
 | `camera/aruco_to_robot.py` | [guide](docs/ARUCO_TO_ROBOT_README.md) | marker poses in both robot frames | `python3 camera/aruco_to_robot.py --ids 10` | simulated |
+
+### Force (no robot moves)
+| File | Guide | What it does | Run | Status |
+|---|---|---|---|---|
+| `force/record_force.py` | [guide](docs/RECORD_FORCE_README.md) | records and plots the force on Franka's hand, zeroed first | `python3 force/record_force.py --name lift` | tested on the real Franka standing still; pulling simulated |
 
 ### Teleop, checks, old
 | File | Guide | What it does | Run | Status |
@@ -132,6 +148,8 @@ its forces are `grip.franka_force` and `grip.heal_force` in `config/tearing.yml`
 | `heal_common.py` | HEAL limits, damping and lag limits, shared by the HEAL scripts |
 | `kinematics.py` | rotation math, transforms, move simulation |
 | `arm_motion.py` | moves one arm along a checked straight line |
+| `marker_rotate.py` | finds the marker axis and runs both `*_rotate_marker.py` scripts |
+| `joint_motion.py` | joint-space move of either arm, distance between the arms |
 | `heal_approach.py` | HEAL joint-space move, for when a straight line is not possible |
 | `aruco.py` | marker detection; `MARKER_SIZE` for the task and grasp scripts |
 | `dls_velocity_commander.py` | velocity controller node used by the move scripts |

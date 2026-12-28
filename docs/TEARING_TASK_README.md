@@ -53,6 +53,7 @@ In stage 8, if one arm stops, or the arms move more than `lift.max_mismatch` rel
 | `franka.id`, `heal.id` | 10, 10 | marker used by each arm (confirmed) |
 | `franka.offset_x`, `heal.offset_x` | 0.06, -0.06 | sideways from the marker centre, m (**not confirmed**) |
 | `franka.up`, `heal.up` | 0.125 | up from the marker centre, m (**not confirmed**) |
+| `franka.turn`, `heal.turn` | -90, 90 | gripper angle about the marker's +Z (out of the page), degrees. 0 = pointing down; -90 = pointing left, 90 = pointing right, as seen by cam2 |
 | `marker.plane`, `marker.frames` | vertical, 60 | how the marker stands; camera frames used |
 | `approach.clearance` | 0.08 | height above the grasp point where the arms stop first, m (**not confirmed**) |
 | `approach.speed`, `approach.ang_speed`, `approach.descend_speed` | 0.03, 0.15, 0.015 | peak m/s, rad/s, m/s |
@@ -64,7 +65,8 @@ In stage 8, if one arm stops, or the arms move more than `lift.max_mismatch` rel
 Grasp point = marker centre + `offset_x` along the marker's X (red) + `up` along its Y (green).
 
 ## After a run
-- The arms stay where they are. Raise them with `franka/axis_move.py +z 0.08` and `heal/heal_axis_move.py +z 0.08`.
+- To open both grippers and send both arms home: `python3 tasks/reset_arms.py` ([guide](RESET_ARMS_README.md)).
+- Otherwise the arms stay where they are. Raise them with `franka/axis_move.py +z 0.08` and `heal/heal_axis_move.py +z 0.08`.
 - If the run stops after stage 7 began, the grippers stay closed. Open them with the scripts in `gripper/`.
 - Settings, grasp poses, errors and the result are saved in `logs/tearing_<time>.yml`.
 
@@ -76,6 +78,7 @@ Grasp point = marker centre + `offset_x` along the marker's X (red) + `up` along
 | `HEAL: no IK solution ...` | move the stand closer to HEAL, or start HEAL from another pose |
 | `target ... from the shoulder` | out of reach: move the stand closer to that arm |
 | `gripper tips would come closer` | increase the offsets |
+| `Franka: singular ...` with `franka.turn: -90` | the stand is out of reach for this angle: move it about 10 cm to the left as seen by cam2 |
 | `the arms would cross` | the signs of `offset_x` are swapped |
 
 ## Limits

@@ -8,12 +8,14 @@ marker:
 # Seen by cam2, Franka stands on the right (+X) and HEAL on the left (-X).
 franka:
   id: 10                 # confirmed: both arms use marker 10
-  offset_x: 0.08         # TUNE
+  offset_x: 0.06         # TUNE
   up: 0.125              # TUNE
+  turn: -90.0            # deg about the marker's +Z (out of the page). 0 = pointing down, -90 = pointing left (-X)
 heal:
   id: 10                 # confirmed: both arms use marker 10
-  offset_x: -0.08        # TUNE
-  up: 0.1              # TUNE
+  offset_x: -0.1        # TUNE
+  up: 0.120              # TUNE
+  # turn: 90.0             # deg about the marker's +Z. 0 = pointing down, 90 = pointing right (+X)
 
 approach:
   clearance: 0.08        # TUNE  stop this far above the grasp point first, then go straight down
