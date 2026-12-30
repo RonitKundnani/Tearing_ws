@@ -36,6 +36,9 @@ Always call `Arm.close()` in a `finally` block, and start ROS with `SignalHandle
 ## marker_rotate.py
 `run` finds an axis of the marker with cam2 and rotates one arm about it. Used by both `*_rotate_marker.py` scripts; the rotation itself comes from `franka_rotate.py` and `heal_rotate.py`, so a change there also changes these.
 
+## marker_move.py
+`run` moves one arm in a straight line along an axis of the marker. Used by both `*_axis_move_marker.py` scripts. The axis comes from `marker_rotate.py` and the motion from `arm_motion.py`.
+
 ## joint_motion.py
 | Name | Use |
 |---|---|

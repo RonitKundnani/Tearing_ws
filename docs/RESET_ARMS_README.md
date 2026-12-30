@@ -55,6 +55,9 @@ Change them in `FRANKA_HOME` and `HEAL_HOME` at the top of the script. `heal/hea
 ## Limits
 - The tool does **not** go home in a straight line. The two arms are checked against each other along their centre lines
   (15 cm, or the present distance if they are already closer), and the tool must stay 3 cm above its present height near the stand.
+  After a tear the tool is already clear of the page. If it is at least 5 cm away and only moves further away, it may go lower,
+  but near the page it stays 3 cm above the grasp height. The page position comes from the newest `logs/tearing_<time>.yml`,
+  so do not move the stand before the reset.
 - HEAL does not report its finger position, so it always gets the open command. Read the driver's answer (`success=True` or
   `False`) and check by eye.
 - The fastest joint moves at 0.25 rad/s, the way up at 0.03 m/s.

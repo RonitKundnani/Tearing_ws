@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-tearing_task.py - both arms take the page from the stand and lift it together, stage by stage.
+tearing_task.py - both arms take the page from the stand, lift it, twist it and tear it, stage by stage.
 
     python3 tasks/tearing_task.py --dry-run               # check, detect, plan: nothing moves
     python3 tasks/tearing_task.py --no-grippers           # rehearse the arm motion, fingers untouched
@@ -19,8 +19,9 @@ Stages (every motion waits for Enter; Ctrl+C stops the arms):
   7 grip     Franka closes, then HEAL
   8 lift     both arms up AT THE SAME TIME, along the same physical direction; if one stops, or they
              drift relative to each other, both stop
-  9 hold     arms stand still holding the page; type r to release it
-The tearing itself is not written yet: it will follow stage 9.
+  9 twist    both tools turn in place about the marker's X, in opposite directions, at the same time
+ 10 tear     both arms move along one marker axis, in opposite directions, at the same time
+ 11 hold     arms stand still holding the page; type r to release it
 
 Numbers come from config/tearing.yml. Each run is recorded in logs/tearing_<time>.yml.
 """
@@ -47,11 +48,12 @@ from utils.aruco import (  # noqa: E402
     DEPTH_TOPIC, MARKER_SIZE, MAX_AXIS_UNCERTAINTY_DEG, MAX_FRAME_JITTER, MAX_MEDIAN_ERR, check_ambiguity,
     closer_variant, detect_marker, load_cam_to_robot, marker_axis, plane_chooser, rot_z)
 from utils.heal_approach import joint_move, joint_path_problem, plan_joint_approach  # noqa: E402
-from utils.kinematics import Kin, load_tf, simulate  # noqa: E402
+from utils.dls_velocity_commander import normalize_quaternion, quaternion_multiply  # noqa: E402
+from utils.kinematics import Kin, load_tf, quat_from_rotvec, simulate  # noqa: E402
 from utils.paths import CAM2_TO_FRANKA, CAM2_TO_HEAL, CONFIG_DIR, FRANKA_TO_HEAL, FRANKA_URDF, HEAL_URDF  # noqa: E402
 from utils.robots import FRANKA, HEAL  # noqa: E402
 
-STAGES = ["check", "detect", "plan", "open", "approach", "descend", "grip", "lift", "hold"]
+STAGES = ["check", "detect", "plan", "open", "approach", "descend", "grip", "lift", "twist", "tear", "hold"]
 IMAGE_TOPIC = "/camera/camera/color/image_raw"
 INFO_TOPIC = "/camera/camera/color/camera_info"
 FRANKA_GRASP_SRV = "/NS_1/franka_gripper/grasp/_action/send_goal"
@@ -122,16 +124,24 @@ def stage_detect(cfg, show):
 
 
 # ------------------------------------------------------------------ 3 plan
+def marker_dir(arm_cfg, found, calib, name):
+    """One axis of this arm's marker as a unit vector in this arm's base frame."""
+    a, unc, _ = marker_axis(load_cam_to_robot(calib)[:3, :3], found[int(arm_cfg["id"])][1], name)
+    if unc > MAX_AXIS_UNCERTAINTY_DEG:
+        raise Stop(f"marker {name} axis is uncertain by {unc:.1f} deg")
+    return a / np.linalg.norm(a)
+
+
+def turned(rotvec, quat):
+    return normalize_quaternion(quaternion_multiply(quat_from_rotvec(rotvec), quat))
+
+
 def grasp_pose(arm_cfg, found, calib, finger_turn, q_now):
     """Grasp point and gripper orientation in this arm's base frame: pointing down, then turned by `turn` degrees
     about the marker's Z. The fingers close through the page."""
     T = load_cam_to_robot(calib)
-    p_cam, Rs = found[int(arm_cfg["id"])]
-    axes = {}
-    for name in ("x", "y"):
-        axes[name], unc, _ = marker_axis(T[:3, :3], Rs, name)
-        if unc > MAX_AXIS_UNCERTAINTY_DEG:
-            raise Stop(f"marker {name} axis is uncertain by {unc:.1f} deg")
+    p_cam = found[int(arm_cfg["id"])][0]
+    axes = {name: marker_dir(arm_cfg, found, calib, name) for name in ("x", "y")}
     p = T[:3, :3] @ p_cam + T[:3, 3] + axes["x"] * arm_cfg["offset_x"] + axes["y"] * arm_cfg["up"]
     x = axes["x"] * [1.0, 1.0, 0.0]
     if np.linalg.norm(x) < 0.3:
@@ -150,8 +160,8 @@ def crosses(a, b, c, d):
     return side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0
 
 
-def stage_plan(cfg, found):
-    """Simulate every move of both arms. -> targets, or Stop."""
+def stage_plan(cfg, found, tear=True):
+    """Simulate every move of both arms (tear=False: only up to the lift). -> targets, or Stop."""
     T_fh = load_tf(FRANKA_TO_HEAL)
     T_hf = np.linalg.inv(T_fh)
 
@@ -188,14 +198,24 @@ def stage_plan(cfg, found):
             raise Stop(f"{R['name']}: {why}")
         ok, why, _, q_grasp = simulate(kin, R, q_above, *kin.fk(q_above), p_grasp, quat)
         if not why:
-            why = check_target(R, kin, q_grasp, p_grasp + up * lift, quat, "lift")
+            p_lift = p_grasp + up * lift
+            why = check_target(R, kin, q_grasp, p_lift, quat, "lift")
+        twist = marker_dir(cfg[key], found, calib, "x") * math.radians(cfg["twist"][key])
+        pull = marker_dir(cfg[key], found, calib, cfg["tear"]["axis"]) * cfg["tear"][key]
+        if not why and tear:
+            q_lift = simulate(kin, R, q_grasp, *kin.fk(q_grasp), p_lift, quat)[3]
+            ok, why, _, q_twist = simulate(kin, R, q_lift, *kin.fk(q_lift), p_lift, turned(twist, quat))
+            why = f"twist of {cfg['twist'][key]:+.0f} deg: {why}" if why else None
+            if not why:
+                why = check_target(R, kin, q_twist, p_lift + pull, turned(twist, quat), "tear")
+                why = f"tear move: {why}" if why else None
         if why:
             raise Stop(f"{R['name']}: {why}")
         steps = np.linspace(0, 1, 41)
         path = ([kin.fk(q0 + s * (q_joint - q0))[0] for s in steps] if q_joint is not None
                 else [p0 + s * (p_above - p0) for s in steps])
         plan[key] = SimpleNamespace(start=p0, above=p_above, grasp=p_grasp, quat=quat, q_joint=q_joint,
-                                    names=kin.names, path=path)
+                                    names=kin.names, path=path, lift=p_lift, twist=twist, pull=pull)
 
     f, h = plan["franka"], plan["heal"]
     # everything below in the Franka base frame
@@ -208,6 +228,12 @@ def stage_plan(cfg, found):
         raise Stop(f"the gripper tips would come closer than {min_tip * 100:.0f} cm")
     if crosses(np.zeros(2), f.grasp[:2], T_hf[:2, 3], to_franka(h.grasp)[:2]):
         raise Stop("the arms would cross: swap the sides (signs of offset_x, or the marker ids)")
+    if tear:
+        gap = min(float(np.linalg.norm(f.lift + s * f.pull - to_franka(h.lift + s * h.pull))) for s in np.linspace(0, 1, 21))
+        if gap < min_tip:
+            raise Stop(f"the gripper tips would come {gap * 100:.1f} cm close while tearing")
+        if crosses(np.zeros(2), (f.lift + f.pull)[:2], T_hf[:2, 3], to_franka(h.lift + h.pull)[:2]):
+            raise Stop("the arms would cross while tearing: swap the signs under tear")
     print("  !! only the gripper tips are checked against each other, not elbows, the stand or the table")
     for key in ("franka", "heal"):
         print(f"  {key:6} grasp {np.round(plan[key].grasp, 4)}  above {np.round(plan[key].above, 4)}  (own base frame)")
@@ -237,9 +263,10 @@ def stage_grip(grips, cfg):
         raise Stop("the HEAL gripper did not close - the Franka is holding the page")
 
 
-# ------------------------------------------------------------------ 8 lift
-def move_together(af, ah, step_f, step_h, T_fh, max_mismatch):
-    """Start both arms at the same moment; stop both if one stops or their relative position changes. -> mismatch"""
+# ------------------------------------------------------------------ 8 lift, 9 twist, 10 tear
+def move_together(af, ah, step_f, step_h, T_fh, max_mismatch, what="lift", rot_f=np.zeros(3), rot_h=np.zeros(3)):
+    """Start both arms at the same moment: step = straight move, rot = turn in place (rotation vector). Stops both if
+    one stops or, unless max_mismatch is None, if their relative position changes. -> mismatch"""
     pf, qf = af.pose()
     ph, qh = ah.pose()
 
@@ -247,9 +274,9 @@ def move_together(af, ah, step_f, step_h, T_fh, max_mismatch):
         return T_fh[:3, :3] @ af.pose()[0] - ah.pose()[0]
 
     d0, worst, why = between(), 0.0, None
-    af.ds.start(pf + step_f, qf)
-    ah.ds.start(ph + step_h, qh)
-    print(f"  both arms: {np.linalg.norm(step_f) * 100:.1f} cm in {max(af.ds.T, ah.ds.T):.1f} s ... (Ctrl+C stops both)")
+    af.ds.start(pf + step_f, turned(rot_f, qf))
+    ah.ds.start(ph + step_h, turned(rot_h, qh))
+    print(f"  both arms: {what}, {max(af.ds.T, ah.ds.T):.1f} s ... (Ctrl+C stops both)")
     try:
         while not why and any(a.ds.phase in ("move", "settle") for a in (af, ah)):
             for a in (af, ah):
@@ -257,7 +284,7 @@ def move_together(af, ah, step_f, step_h, T_fh, max_mismatch):
                     why = f"{a.R['name']} stopped: {a.ds.reason}"
             miss = float(np.linalg.norm(between() - d0))
             worst = max(worst, miss)
-            if miss > max_mismatch:
+            if max_mismatch is not None and miss > max_mismatch:
                 why = why or f"the arms moved {miss * 1000:.0f} mm relative to each other"
             time.sleep(0.005)
     except KeyboardInterrupt:
@@ -267,8 +294,8 @@ def move_together(af, ah, step_f, step_h, T_fh, max_mismatch):
     if why:
         for a in (af, ah):
             a.ds.phase, a.ds.reason = "abort", why
-        raise Stop(f"both arms stopped during the lift: {why}")
-    print(f"  lifted; largest mismatch between the arms {worst * 1000:.1f} mm")
+        raise Stop(f"both arms stopped during the {what}: {why}")
+    print(f"  {what} done" + (f"; largest mismatch between the arms {worst * 1000:.1f} mm" if max_mismatch else ""))
     return worst
 
 
@@ -289,6 +316,11 @@ def load_config(path, overrides):
         sys.exit("speeds must be: approach.speed <= 0.08, approach.descend_speed <= 0.03, lift.speed <= 0.03 m/s")
     if not (0.02 <= a["clearance"] <= 0.30 and 0 < l_["distance"] <= 0.30):
         sys.exit("approach.clearance must be 0.02-0.30 m and lift.distance at most 0.30 m")
+    w, t = cfg["twist"], cfg["tear"]
+    if not (0 < w["ang_speed"] <= 0.15 and max(abs(w["franka"]), abs(w["heal"])) <= 90):
+        sys.exit("twist.ang_speed must be at most 0.15 rad/s and the twist angles at most 90 deg")
+    if not (t["axis"] in ("x", "y", "z") and 0 < t["speed"] <= 0.05 and max(abs(t["franka"]), abs(t["heal"])) <= 0.30):
+        sys.exit("tear.axis must be x, y or z, tear.speed at most 0.05 m/s and the tear distances at most 0.30 m")
     return cfg
 
 
@@ -329,7 +361,7 @@ def main():
         done("detect")
 
         begin("plan")
-        plan = stage_plan(cfg, found)
+        plan = stage_plan(cfg, found, tear=args.dry_run or last >= STAGES.index("twist"))
         f, h = plan["franka"], plan["heal"]
         record["grasp"] = {k: np.round([*plan[k].grasp, *plan[k].quat], 4).tolist() for k in ("franka", "heal")}
         done("plan")
@@ -345,14 +377,21 @@ def main():
 
         begin("approach")
         a = cfg["approach"]
+        fastest = max(a["speed"], cfg["tear"]["speed"]), max(a["ang_speed"], cfg["twist"]["ang_speed"])
+
+        def make_arm(R):
+            arm = Arm(R, R["tip"], *fastest)                       # sets the velocity limits of the whole run
+            arm.ds.speed, arm.ds.ang_speed = a["speed"], a["ang_speed"]
+            return arm
+
         ask("Move HEAL above the page?")
         if h.q_joint is not None and not joint_move(h.q_joint, h.names):
             raise Stop("HEAL did not reach the point above the page")
-        arms["heal"] = Arm(HEAL, HEAL["tip"], a["speed"], a["ang_speed"])
+        arms["heal"] = make_arm(HEAL)
         if h.q_joint is None and not arms["heal"].move(h.above, h.quat, "above the page"):
             raise Stop("HEAL did not reach the point above the page")
         ask("Move the FRANKA above the page?")
-        arms["franka"] = Arm(FRANKA, FRANKA["tip"], a["speed"], a["ang_speed"])
+        arms["franka"] = make_arm(FRANKA)
         if not arms["franka"].move(f.above, f.quat, "above the page"):
             raise Stop("the Franka did not reach the point above the page")
         done("approach")
@@ -385,6 +424,26 @@ def main():
             arms["franka"], arms["heal"], plan["up"]["franka"] * d, plan["up"]["heal"] * d,
             plan["T_fh"], cfg["lift"]["max_mismatch"]), 1)
         done("lift")
+
+        begin("twist")
+        w = cfg["twist"]
+        ask(f"Twist: Franka {w['franka']:+.0f} deg and HEAL {w['heal']:+.0f} deg about the marker's X?")
+        for arm in arms.values():
+            arm.ds.ang_speed = w["ang_speed"]
+        still = np.zeros(3)
+        record["twist_mismatch_mm"] = round(1000 * move_together(
+            arms["franka"], arms["heal"], still, still, plan["T_fh"], cfg["lift"]["max_mismatch"], "twist",
+            f.twist, h.twist), 1)
+        done("twist")
+
+        begin("tear")
+        t = cfg["tear"]
+        ask(f"Tear: Franka {t['franka'] * 100:+.1f} cm and HEAL {t['heal'] * 100:+.1f} cm along the marker's "
+            f"{t['axis'].upper()}?")
+        for arm in arms.values():
+            arm.ds.speed = t["speed"]
+        move_together(arms["franka"], arms["heal"], f.pull, h.pull, plan["T_fh"], None, "tear")
+        done("tear")
 
         begin("hold")
         if use_grips and input("\n  Holding the page. Type r + Enter to open both grippers, "

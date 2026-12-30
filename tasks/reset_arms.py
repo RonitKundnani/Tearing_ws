@@ -20,6 +20,7 @@ Home of HEAL:   HEAL_HOME below, all joints at zero. Not the saved pose of heal/
 from __future__ import annotations
 
 import argparse
+import glob
 import math
 import os
 import sys
@@ -27,6 +28,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import rclpy
+import yaml
 from rclpy.signals import SignalHandlerOptions
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # tearing_ws/
@@ -53,11 +55,36 @@ LIFT_ANG_SPEED = 0.15   # rad/s
 MIN_GAP = 0.15          # m    between the centre lines of the two arms
 NEAR = 0.15             # m    while the tool is this close (sideways) to where it left the page ...
 ABOVE = 0.03            # m    ... it must stay this much above the height it has now
+CLEAR_PAGE = 0.05       # m    tool this far in front of / behind the page: going home may dip, if it only moves away
 HIGHER = (0.12, 0.16, 0.20)     # m    tried when going up by --lift is not enough
 
 
 # ------------------------------------------------------------------ 2 plan
-def way_home(R, kin, wrist, q0, home, up, lift, other_points, T):
+def last_page(T_fh):
+    """Where the newest task run took the page: {arm: (grasp point, horizontal normal of the page)}, or {}."""
+    logs = sorted(glob.glob(os.path.join(ROOT, "logs", "tearing_*.yml")))
+    if not logs:
+        return {}
+    with open(logs[-1]) as fh:
+        grasp = (yaml.safe_load(fh) or {}).get("grasp")
+    if not grasp:
+        return {}
+    f, h = np.array(grasp["franka"][:3]), np.array(grasp["heal"][:3])
+    along = (T_fh[:3, :3] @ f + T_fh[:3, 3] - h) * [1.0, 1.0, 0.0]          # along the page, in the HEAL base frame
+    n = np.array([along[1], -along[0], 0.0]) / np.linalg.norm(along)
+    return {"heal": (h, n), "franka": (f, T_fh[:3, :3].T @ n)}
+
+
+def leaves_page(path, page):
+    """True if the tool is already clear of the page, only moves further away, and stays above the grasp height."""
+    if page is None or np.linalg.norm((path[0] - page[0])[:2]) > 0.30:       # not where that run left it
+        return False
+    d = (path - page[0]) @ page[1]
+    d = d * np.sign(d[0])
+    return bool(d[0] >= CLEAR_PAGE and d.min() >= d[0] - 0.005 and np.all(path[d < NEAR, 2] >= page[0][2] + ABOVE))
+
+
+def way_home(R, kin, wrist, q0, home, up, lift, other_points, T, page=None):
     """Check: up from the page, then all joints to home. -> plan, or Stop."""
     name = R["name"]
     plan = SimpleNamespace(q_home=home, top=None, quat=None, at_home=False)
@@ -82,7 +109,7 @@ def way_home(R, kin, wrist, q0, home, up, lift, other_points, T):
         path = np.array([kin.fk(q_top + s * (home - q_top))[0] for s in np.linspace(0, 1, 51)])
         near = np.linalg.norm(path[:, :2] - path[0, :2], axis=1) < NEAR
         low = float(path[near, 2].min() - p0[2])
-        if h and not why and low < ABOVE:
+        if h and not why and low < ABOVE and not leaves_page(path, page):
             why = f"on the way home the tool would be only {low * 100:.0f} cm above where it is now, close to the stand"
         why = why or joint_path_problem([("tool tip", kin), ("wrist", wrist)], q_top, home, R["min_z"])
         if not why:
@@ -105,16 +132,18 @@ def make_plan(lift):
     js = read_joint_states({"franka": FRANKA["js"], "heal": HEAL["js"]})
     T_fh = load_tf(FRANKA_TO_HEAL)
     T_hf = np.linalg.inv(T_fh)
+    page = last_page(T_fh)
     kf, kh = Kin(FRANKA_URDF, FRANKA["base"], FRANKA["tip"]), Kin(HEAL_URDF, HEAL["base"], HEAL["tip"])
     qf, qh = kf.q_from(js["franka"]), kh.q_from(js["heal"])
     home_f = np.array([dict(zip(FRANKA["joints"], FRANKA_HOME))[n] for n in kf.names])
     home_h = np.array([dict(zip(HEAL["joints"], HEAL_HOME))[n] for n in kh.names])
 
     heal_now = body_points(kh, qh) @ T_hf[:3, :3].T + T_hf[:3, 3]           # in the Franka base frame
-    f = way_home(FRANKA, kf, Kin(FRANKA_URDF, FRANKA["base"], "fr3_link8"), qf, home_f, UP, lift, heal_now, None)
+    f = way_home(FRANKA, kf, Kin(FRANKA_URDF, FRANKA["base"], "fr3_link8"), qf, home_f, UP, lift, heal_now, None,
+                 page.get("franka"))
     # HEAL moves when the Franka is already home
     h = way_home(HEAL, kh, Kin(HEAL_URDF, HEAL["base"], "end-effector"), qh, home_h, T_fh[:3, :3] @ UP, lift,
-                 body_points(kf, home_f), T_hf)
+                 body_points(kf, home_f), T_hf, page.get("heal"))
     print("  !! the stand, the table and people are not known to this check: look before you press Enter")
     return f, h
 

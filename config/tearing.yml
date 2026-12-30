@@ -10,7 +10,7 @@ franka:
   id: 10                 # confirmed: both arms use marker 10
   offset_x: 0.06         # TUNE
   up: 0.125              # TUNE
-  turn: -90.0            # deg about the marker's +Z (out of the page). 0 = pointing down, -90 = pointing left (-X)
+  # turn: -90.0            # deg about the marker's +Z (out of the page). 0 = pointing down, -90 = pointing left (-X)
 heal:
   id: 10                 # confirmed: both arms use marker 10
   offset_x: -0.1        # TUNE
@@ -31,6 +31,19 @@ lift:
   distance: 0.10         # TUNE
   speed: 0.01            # peak m/s, both arms
   max_mismatch: 0.015    # stop both arms if they drift apart / together by more than this
+
+twist:                   # after the lift: both tools turn in place about the marker's +X, at the same time
+  # franka: -70.0          # deg. + and - as in franka_rotate_marker.py +x / -x
+  # heal: 70.0             # deg
+  franka: -90.0          # check
+  heal: 90.0              #check
+  ang_speed: 0.10        # peak rad/s (at most 0.15)
+
+tear:                    # after the twist: both arms move along one marker axis, at the same time
+  axis: z                # x = right, y = up, z = out of the page, towards the camera
+  franka: -0.10          # TUNE  m, the sign gives the direction
+  heal: 0.10             # TUNE  m
+  speed: 0.02            # peak m/s (at most 0.05)
 
 safety:
   min_tip_distance: 0.10 # refuse if the two gripper tips would come closer than this
