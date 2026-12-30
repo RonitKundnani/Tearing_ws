@@ -1,15 +1,17 @@
 # Force needed to tear a page: twist, then pull
 
 Two arms hold a page by its top edge, twist it, and the Franka then pulls its side back. This experiment measures how much
-of the force on the Franka's hand comes from the page. Recorded on 30 December 2026, two runs with a page and one without.
-The numbers compare the first page run with the run without a page; the [second page run](#second-run-with-a-page) also measured the angle.
+of the force on the Franka's hand comes from the page. Recorded on 30 December 2026, three runs with a page and one without.
+The numbers compare the first page run with the run without a page; the [second](#second-run-with-a-page) and
+[third](#third-run-with-a-page) page runs also measured the angle.
 
 ## Result
 
 ![Force with a page, without a page, and the difference](difference.png)
 
-- **The tear probably starts at about 70 deg of the twist.** In the second run the force rose to 5.4 N there and fell suddenly.
-- **Pull: the page needs about 1.2 N in the first run and 0.7 N in the second**, nearly constant from 20 to 95 mm.
+- **The tear probably starts at 70 to 80 deg of the twist.** The force rose to 5.4 N at 70 deg in the second run and to 4.7 N at
+  80 deg in the third, and then fell suddenly.
+- **Pull: the page needs about 0.7 to 1.2 N** (1.2, 0.7 and 0.8 N in the three runs), nearly constant from 20 to 95 mm.
 - **Twist: the page adds about 0.8 N at first, and up to about 2.4 N later on**, about 21 s into the twist, when it is pulled
   tight sideways.
 - **The robot's own reading is as large as the page's force.** Without any page it shows 0.9 N during the pull and up to 4 N
@@ -17,7 +19,7 @@ The numbers compare the first page run with the run without a page; the [second 
 - **Twisting first is what makes the tear easy.** Without the twist, the page was stretched instead and the force passed 16 N
   without a tear.
 
-Only two page runs and one run without a page were made, so treat these values as rough, not as material data.
+Only three page runs and one run without a page were made, so treat these values as rough, not as material data.
 
 ## What was done
 
@@ -52,7 +54,8 @@ The total of the difference is not the difference of the totals, because forces 
 ## What it means
 
 **The twist starts the tear, the pull continues it.** In the first run the force does not show the moment it starts: its small
-sudden drops during the twist also appear without a page, so they come from the robot. The second run shows a clear drop at 70 deg.
+sudden drops during the twist also appear without a page, so they come from the robot. The second
+and third runs show a clear drop, at 70 and 80 deg.
 
 **The rise at 14 to 18 s of the twist is not a reliable page force.** The page run is smooth there; the run without a page dips, and
 subtracting that dip makes the peak in the graph.
@@ -106,9 +109,33 @@ All values over time:
 
 ![Second recording with the page](force_angle_20261230_173216_twist_and_pull_2.png)
 
+## Third run with a page
+
+Same steps and same recorder as the second run. Full readings, the robot's own force is **not** subtracted.
+
+![Force against displacement and angle](force_angle_20261230_174821_twist_and_pull_3_force_vs_displacement_angle.png)
+
+| | Second run | Third run |
+|---|---|---|
+| Lowest force before the climb | 2.3 N at 61 deg | 2.6 N at 68 deg |
+| Highest force | 5.4 N at 70 deg | 4.7 N at 80 deg |
+| Total force falls within 0.2 s by | 1.8 N | 0.9 N |
+| Sideways force falls | 4.1 to 1.8 N | 3.0 to 1.5 N |
+| Time in the recording | 24.1 s | 32.2 s |
+| Total force in the pull, 20 to 95 mm | 1.47 N | 1.53 N |
+| Along the pull, minus the run without a page | 0.73 N | 0.75 N |
+
+**Both runs show the same pattern:** the page is pulled tight sideways, then the sideways force falls suddenly. In the third run this
+comes about 10 deg later and is half as large, but still about twice the largest drop outside that moment in any run.
+
+All values over time:
+
+![Third recording with the page](force_angle_20261230_174821_twist_and_pull_3.png)
+
 ## How far to trust it
 
-- **Few runs.** The two page runs already differ by 0.5 N in the pull. Three or more of each kind would show the real spread.
+- **Few runs.** The three page runs differ by up to 0.5 N in the pull and 10 deg in the tear angle. There is only one run without a
+  page, and all differences depend on it.
 - **Different speeds.** The Franka pulled at 3.1 mm/s with the page and 4.8 mm/s without. The pull is therefore compared at the same
   distance, not the same time. Part of the difference may still come from the speed.
 - **Slightly different start.** The hand started the pull about 2 cm further back in the run without a page.
@@ -123,12 +150,14 @@ All values over time:
 | `force_20261230_155219_no_paper.csv`, `.png` | recording without a page |
 | `force_angle_20261230_173216_twist_and_pull_2.csv`, `.png` | second recording with the page, with the angle |
 | `force_angle_20261230_173216_twist_and_pull_2_force_vs_displacement_angle.png` | force against displacement and against angle, second run |
+| `force_angle_20261230_174821_twist_and_pull_3.csv`, `.png` | third recording with the page, with the angle |
+| `force_angle_20261230_174821_twist_and_pull_3_force_vs_displacement_angle.png` | force against displacement and against angle, third run |
 | `difference.png` | first graph, from the first page run |
 | `difference_twist.csv` | both runs and the difference, every 0.1 s of the twist |
 | `difference_pull.csv` | both runs and the difference, every mm of the pull |
 | `make_difference.py` | makes the three difference files from the two recordings |
 
-The first two recordings are copies; the originals are in `logs/`. The second page run is only here. Their x, y and z are the axes of the Franka's base. The difference files
+The first two recordings are copies; the originals are in `logs/`. The second and third page runs are only here. Their x, y and z are the axes of the Franka's base. The difference files
 use the directions along the pull, sideways and up.
 
 ### The two recordings
